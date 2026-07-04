@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SymptomSense — Local AI Triage</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #EEF2F6;
+      --surface:  #FFFFFF;
+      --navy:     #1B2B3A;
+      --teal:     #0E9F8E;
+      --teal-dim: #0C8A7B;
+      --teal-lt:  #E6F7F5;
+      --amber:    #D97706;
+      --amber-lt: #FEF3C7;
+      --red:      #DC2626;
+      --red-lt:   #FEE2E2;
+      --green:    #16A34A;
+      --green-lt: #DCFCE7;
+      --text:     #1B2B3A;
+      --muted:    #607A8A;
+      --border:   #D5E0E8;
+      --font:     'DM Sans', sans-serif;
+      --mono:     'DM Mono', monospace;
+    }
+
+    body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    /* ── HEADER ── */
+    header {
+      background: var(--navy);
+      height: 56px;
+      padding: 0 1.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+    .logo-icon { font-size: 1.3rem; }
+    .logo-text { font-size: 1.1rem; font-weight: 700; color: #fff; letter-spacing: -0.02em; }
+    .logo-text em { font-style: normal; color: var(--teal); }
+    .header-pill {
+      margin-left: auto;
+      font-family: var(--mono);
+      font-size: 0.6rem;
+      letter-spacing: 0.06em;
+      padding: 0.22rem 0.55rem;
+      border-radius: 4px;
+      border: 1px solid rgba(255,255,255,0.12);
+      color: #7FA0B0;
+    }
+
+    /* ── OLLAMA STATUS BANNER ── */
+    #status-banner {
+      display: none;
+      margin: 1.25rem auto 0;
+      max-width: 1060px;
+      padding: 0 1.25rem;
+    }
+    .banner-inner {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+      padding: 0.85rem 1.1rem;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      line-height: 1.5;
+    }
+    .banner-inner.warn {
+      background: var(--amber-lt);
+      border: 1px solid rgba(217,119,6,0.25);
+      color: #78350F;
+    }
+    .banner-inner.ok {
+      background: var(--green-lt);
+      border: 1px solid rgba(22,163,74,0.2);
+      color: #14532D;
+    }
+    .banner-icon { font-size: 1.1rem; flex-shrink: 0; }
+    .banner-code {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      background: rgba(0,0,0,0.08);
+      padding: 0.1rem 0.4rem;
+      border-radius: 4px;
+    }
+
+    /* ── PAGE LAYOUT ── */
+    .page {
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: 1.5rem 1.25rem 4rem;
+      display: grid;
+      grid-template-columns: 295px 1fr;
+      gap: 1.2rem;
+      align-items: start;
+    }
+
+    /* ── CARDS ── */
+    .card {
+      background: var(--surface);
+      border-radius: 14px;
+      padding: 1.4rem;
+      border: 1px solid var(--border);
+    }
+    .card-head {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      margin-bottom: 1.15rem;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    /* ── PATIENT FORM ── */
+    .patient-card { position: sticky; top: 1.25rem; }
+
+    .field { margin-bottom: 0.95rem; }
+    .field:last-child { margin-bottom: 0; }
+
+    .field label {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      margin-bottom: 0.32rem;
+    }
+
+    .field input {
+      width: 100%;
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 0.58rem 0.75rem;
+      font-family: var(--font);
+      font-size: 0.875rem;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.14s, box-shadow 0.14s;
+    }
+    .field input:focus {
+      border-color: var(--teal);
+      box-shadow: 0 0 0 3px rgba(14,159,142,0.12);
+    }
+
+    /* Sex toggle */
+    .sex-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.35rem; }
+    .sex-radio { display: none; }
+    .sex-label {
+      display: block;
+      text-align: center;
+      padding: 0.45rem 0.25rem;
+      border: 1.5px solid var(--border);
+      border-radius: 7px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      background: var(--bg);
+      transition: all 0.13s;
+      user-select: none;
+    }
+    .sex-radio:checked + .sex-label { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .sex-label:hover { border-color: var(--teal); color: var(--teal); }
+    .sex-radio:checked + .sex-label:hover { color: #fff; }
+
+    /* Chip input */
+    .chip-wrap {
+      min-height: 44px;
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 0.38rem 0.6rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.28rem;
+      cursor: text;
+      transition: border-color 0.14s, box-shadow 0.14s;
+    }
+    .chip-wrap:focus-within { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(14,159,142,0.12); }
+
+    .chip {
+      background: var(--teal-lt);
+      color: var(--teal-dim);
+      border: 1px solid rgba(14,159,142,0.18);
+      border-radius: 5px;
+      padding: 0.13rem 0.45rem;
+      font-size: 0.76rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 0.22rem;
+      white-space: nowrap;
+    }
+    .chip-del { background: none; border: none; color: var(--teal-dim); cursor: pointer; font-size: 0.88rem; line-height: 1; padding: 0; opacity: 0.5; }
+    .chip-del:hover { opacity: 1; }
+    .chip-input { border: none; background: transparent; outline: none; font-family: var(--font); font-size: 0.84rem; color: var(--text); flex: 1; min-width: 80px; }
+    .hint { font-size: 0.68rem; color: #9FB3BF; margin-top: 0.25rem; }
+
+    /* ── RIGHT COLUMN ── */
+    .right-col { display: flex; flex-direction: column; gap: 1.2rem; }
+
+    /* Symptom textarea */
+    .symptom-textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 0.65rem 0.8rem;
+      font-family: var(--font);
+      font-size: 0.875rem;
+      color: var(--text);
+      outline: none;
+      resize: vertical;
+      min-height: 106px;
+      line-height: 1.55;
+      transition: border-color 0.14s, box-shadow 0.14s;
+    }
+    .symptom-textarea:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(14,159,142,0.12); }
+
+    /* Analyze button */
+    .analyze-btn {
+      width: 100%;
+      margin-top: 0.85rem;
+      padding: 0.8rem;
+      background: var(--teal);
+      color: #fff;
+      border: none;
+      border-radius: 9px;
+      font-family: var(--font);
+      font-size: 0.93rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      transition: background 0.13s, box-shadow 0.13s, transform 0.1s;
+    }
+    .analyze-btn:hover:not(:disabled) { background: var(--teal-dim); box-shadow: 0 4px 16px rgba(14,159,142,0.3); }
+    .analyze-btn:active:not(:disabled) { transform: scale(0.985); }
+    .analyze-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Spinner */
+    .spinner {
+      width: 15px; height: 15px;
+      border: 2.5px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      display: none;
+    }
+    .is-loading .spinner { display: block; }
+    .is-loading .btn-label { display: none; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Error box */
+    .error-box {
+      background: var(--red-lt);
+      border: 1px solid rgba(220,38,38,0.2);
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+      color: #991B1B;
+      font-size: 0.84rem;
+      line-height: 1.5;
+      display: none;
+    }
+
+    /* ── RESULTS ── */
+    .results-card { display: none; }
+
+    .urgency-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.75rem 0.95rem;
+      border-radius: 9px;
+      margin-bottom: 1.15rem;
+      font-weight: 600;
+      font-size: 0.86rem;
+    }
+    .urgency-bar.low       { background: var(--green-lt); color: #14532D; border: 1px solid rgba(22,163,74,0.2); }
+    .urgency-bar.medium    { background: var(--amber-lt); color: #78350F; border: 1px solid rgba(217,119,6,0.2); }
+    .urgency-bar.high      { background: var(--red-lt);   color: #7F1D1D; border: 1px solid rgba(220,38,38,0.2); }
+    .urgency-bar.emergency { background: var(--red-lt);   color: #7F1D1D; border: 1px solid rgba(220,38,38,0.35); animation: pulse-glow 1.5s ease-in-out infinite; }
+    @keyframes pulse-glow { 0%,100%{box-shadow:none} 50%{box-shadow:0 0 0 4px rgba(220,38,38,0.1)} }
+
+    .summary-p { font-size: 0.9rem; color: var(--muted); line-height: 1.6; margin-bottom: 1.3rem; }
+
+    .section-label { font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: #9FB3BF; margin-bottom: 0.6rem; }
+
+    /* Conditions */
+    .conditions { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1.3rem; }
+    .cond-row {
+      display: flex; align-items: flex-start; gap: 0.7rem;
+      padding: 0.8rem 0.9rem;
+      background: var(--bg);
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      transition: border-color 0.13s;
+    }
+    .cond-row:hover { border-color: var(--teal); }
+    .cond-emoji { font-size: 1.3rem; flex-shrink: 0; margin-top: 0.05rem; }
+    .cond-body { flex: 1; }
+    .cond-top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.18rem; }
+    .cond-name { font-weight: 600; font-size: 0.88rem; }
+    .pill { font-size: 0.63rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; padding: 0.1rem 0.42rem; border-radius: 999px; white-space: nowrap; }
+    .pill.likely      { background: var(--teal-lt);  color: var(--teal-dim); }
+    .pill.possible    { background: var(--amber-lt); color: var(--amber); }
+    .pill.less-likely { background: var(--bg); color: var(--muted); border: 1px solid var(--border); }
+    .cond-explain { font-size: 0.8rem; color: var(--muted); line-height: 1.5; }
+
+    /* Advice */
+    .advice-list { display: flex; flex-direction: column; gap: 0.42rem; margin-bottom: 1.3rem; }
+    .advice-item {
+      display: flex; align-items: flex-start; gap: 0.55rem;
+      padding: 0.62rem 0.82rem;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      line-height: 1.45;
+    }
+    .advice-item.immediate { background: rgba(220,38,38,0.06);  border-left: 3px solid var(--red);   color: #7F1D1D; }
+    .advice-item.soon      { background: rgba(217,119,6,0.07);  border-left: 3px solid var(--amber); color: #78350F; }
+    .advice-item.self_care { background: rgba(22,163,74,0.06);  border-left: 3px solid var(--green); color: #14532D; }
+    .advice-tag { font-size: 0.6rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; white-space: nowrap; font-family: var(--mono); margin-top: 0.15rem; flex-shrink: 0; min-width: 66px; }
+
+    /* Red flags */
+    .flags-box { background: rgba(220,38,38,0.05); border: 1px solid rgba(220,38,38,0.16); border-radius: 9px; padding: 0.8rem 0.95rem; margin-bottom: 1.2rem; }
+    .flags-title { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--red); margin-bottom: 0.42rem; font-family: var(--mono); }
+    .flags-list { list-style: none; display: flex; flex-direction: column; gap: 0.26rem; }
+    .flags-list li { font-size: 0.8rem; color: #7F1D1D; display: flex; align-items: flex-start; gap: 0.38rem; }
+    .flags-list li::before { content: "⚠"; font-size: 0.7rem; margin-top: 0.1rem; flex-shrink: 0; }
+
+    /* Disclaimer */
+    .disclaimer { font-size: 0.71rem; color: #9FB3BF; line-height: 1.55; border-top: 1px solid var(--border); padding-top: 0.85rem; font-style: italic; }
+
+    /* Responsive */
+    @media (max-width: 680px) {
+      .page { grid-template-columns: 1fr; }
+      .patient-card { position: static; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <span class="logo-icon">🩺</span>
+  <span class="logo-text">Symptom<em>Sense</em></span>
+  <span class="header-pill">LOCAL AI · FREE · OFFLINE</span>
+</header>
+
+<!-- Ollama status banner (shown on page load) -->
+<div id="status-banner">
+  <div class="banner-inner warn" id="banner-inner">
+    <span class="banner-icon">⏳</span>
+    <span id="banner-text">Checking if Ollama is running…</span>
+  </div>
+</div>
+
+<div class="page">
+
+  <!-- LEFT: Patient profile -->
+  <div class="card patient-card">
+    <div class="card-head">👤 Patient Profile</div>
+
+    <div class="field">
+      <label>Age</label>
+      <input type="number" id="age" placeholder="e.g. 28" min="0" max="120" />
+    </div>
+
+    <div class="field">
+      <label>Biological Sex</label>
+      <div class="sex-row">
+        <input type="radio" name="sex" id="sex-m" value="male"   class="sex-radio" />
+        <label for="sex-m" class="sex-label">Male</label>
+        <input type="radio" name="sex" id="sex-f" value="female" class="sex-radio" />
+        <label for="sex-f" class="sex-label">Female</label>
+        <input type="radio" name="sex" id="sex-o" value="other"  class="sex-radio" />
+        <label for="sex-o" class="sex-label">Other</label>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Known Conditions</label>
+      <div class="chip-wrap" id="chip-wrap" onclick="document.getElementById('chip-in').focus()">
+        <input class="chip-input" id="chip-in" type="text" placeholder="Type &amp; press Enter…" autocomplete="off" />
+      </div>
+      <p class="hint">e.g. Diabetes, Hypertension, Asthma</p>
+      <input type="hidden" id="conditions-val" />
+    </div>
+  </div>
+
+  <!-- RIGHT: Input + Results -->
+  <div class="right-col">
+
+    <div class="card">
+      <div class="card-head">💬 Describe Your Symptoms</div>
+      <textarea
+        id="symptoms"
+        class="symptom-textarea"
+        placeholder="Be specific — include how long, how severe, where, and anything else relevant. E.g. 'Throbbing headache on the right side for 2 days, sensitivity to light and sound, mild nausea, no fever.'"
+      ></textarea>
+      <button class="analyze-btn" id="analyze-btn">
+        <span class="spinner"></span>
+        <span class="btn-label">Analyze Symptoms</span>
+      </button>
+    </div>
+
+    <div class="error-box" id="error-box"></div>
+
+    <div class="card results-card" id="results-card">
+      <div class="card-head">📋 Analysis</div>
+      <div id="results-body"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  /* ── Ollama status check ── */
+  const banner     = document.getElementById('status-banner');
+  const bannerEl   = document.getElementById('banner-inner');
+  const bannerText = document.getElementById('banner-text');
+
+  async function checkOllama() {
+    banner.style.display = 'block';
+    try {
+      const r = await fetch('/check-ollama');
+      const d = await r.json();
+      if (d.running) {
+        const hasModel = d.models.some(m => m.startsWith('llama3'));
+        if (hasModel) {
+          bannerEl.className = 'banner-inner ok';
+          bannerEl.querySelector('.banner-icon').textContent = '✅';
+          bannerText.textContent = 'Ollama is running and the model is ready.';
+          setTimeout(() => banner.style.display = 'none', 3000);
+        } else {
+          bannerEl.className = 'banner-inner warn';
+          bannerEl.querySelector('.banner-icon').textContent = '⚠️';
+          bannerText.innerHTML = 'Ollama is running but the model isn\'t downloaded yet. In a terminal, run: <span class="banner-code">ollama pull llama3.2</span>';
+        }
+      } else {
+        bannerEl.querySelector('.banner-icon').textContent = '🔴';
+        bannerText.innerHTML = 'Ollama is not running. Start it with: <span class="banner-code">ollama serve</span> — then refresh this page.';
+      }
+    } catch {
+      bannerEl.querySelector('.banner-icon').textContent = '🔴';
+      bannerText.innerHTML = 'Cannot reach Ollama. Make sure it is running: <span class="banner-code">ollama serve</span>';
+    }
+  }
+
+  checkOllama();
+
+  /* ── Chip / condition tags ── */
+  const chips    = [];
+  const chipIn   = document.getElementById('chip-in');
+  const chipWrap = document.getElementById('chip-wrap');
+  const condVal  = document.getElementById('conditions-val');
+
+  chipIn.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ',') && chipIn.value.trim()) {
+      e.preventDefault();
+      addChip(chipIn.value.trim().replace(/,$/, ''));
+      chipIn.value = '';
+    } else if (e.key === 'Backspace' && chipIn.value === '' && chips.length) {
+      removeChip(chips.length - 1);
+    }
+  });
+
+  function addChip(text) {
+    if (!text || chips.includes(text)) return;
+    chips.push(text);
+    renderChips();
+  }
+
+  function removeChip(i) {
+    chips.splice(i, 1);
+    renderChips();
+  }
+
+  function renderChips() {
+    chipWrap.querySelectorAll('.chip').forEach(c => c.remove());
+    chips.forEach((c, i) => {
+      const el = document.createElement('span');
+      el.className = 'chip';
+      el.innerHTML = `${esc(c)} <button class="chip-del" onclick="removeChip(${i})">×</button>`;
+      chipWrap.insertBefore(el, chipIn);
+    });
+    condVal.value = chips.join(', ');
+  }
+
+  function esc(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  /* ── Urgency config ── */
+  const URGENCY = {
+    low:       { icon:'✅', label:'Low urgency — No immediate concern',       cls:'low' },
+    medium:    { icon:'⚠️', label:'Moderate urgency — Schedule a visit soon', cls:'medium' },
+    high:      { icon:'🔴', label:'High urgency — See a doctor today',         cls:'high' },
+    emergency: { icon:'🚨', label:'Emergency — Seek immediate medical care',  cls:'emergency' },
+  };
+
+  const ADVICE_LABEL = {
+    immediate: '🚑 Immediate',
+    soon:      '📅 Soon',
+    self_care: '🏠 Self-care',
+  };
+
+  function likelihoodCls(l) {
+    if (!l) return '';
+    const v = l.toLowerCase();
+    return v === 'likely' ? 'likely' : v === 'possible' ? 'possible' : 'less-likely';
+  }
+
+  function renderResults(r) {
+    const urg = URGENCY[r.urgency_level] || URGENCY.medium;
+    let h = `
+      <div class="urgency-bar ${urg.cls}">
+        <span>${urg.icon}</span><span>${urg.label}</span>
+      </div>
+      <p class="summary-p">${esc(r.summary || '')}</p>`;
+
+    if (r.conditions?.length) {
+      h += `<div class="section-label">Possible Conditions</div><div class="conditions">`;
+      r.conditions.forEach(c => {
+        h += `
+          <div class="cond-row">
+            <div class="cond-emoji">${c.icon || '🔍'}</div>
+            <div class="cond-body">
+              <div class="cond-top">
+                <span class="cond-name">${esc(c.name)}</span>
+                <span class="pill ${likelihoodCls(c.likelihood)}">${esc(c.likelihood||'')}</span>
+              </div>
+              <p class="cond-explain">${esc(c.explanation||'')}</p>
+            </div>
+          </div>`;
+      });
+      h += `</div>`;
+    }
+
+    if (r.advice?.length) {
+      h += `<div class="section-label">Recommended Actions</div><div class="advice-list">`;
+      r.advice.forEach(a => {
+        const cls = a.type || 'self_care';
+        h += `
+          <div class="advice-item ${cls}">
+            <span class="advice-tag">${ADVICE_LABEL[cls] || cls}</span>
+            <span>${esc(a.text)}</span>
+          </div>`;
+      });
+      h += `</div>`;
+    }
+
+    if (r.red_flags?.length) {
+      h += `
+        <div class="flags-box">
+          <div class="flags-title">Go to the ER if you also develop</div>
+          <ul class="flags-list">${r.red_flags.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>
+        </div>`;
+    }
+
+    if (r.disclaimer) {
+      h += `<p class="disclaimer">${esc(r.disclaimer)}</p>`;
+    }
+
+    document.getElementById('results-body').innerHTML = h;
+    const card = document.getElementById('results-card');
+    card.style.display = 'block';
+    card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /* ── Analyze ── */
+  const btn    = document.getElementById('analyze-btn');
+  const errBox = document.getElementById('error-box');
+
+  async function analyze() {
+    const symptoms = document.getElementById('symptoms').value.trim();
+    errBox.style.display = 'none';
+
+    if (!symptoms) {
+      errBox.textContent = 'Please describe your symptoms before analyzing.';
+      errBox.style.display = 'block';
+      return;
+    }
+
+    btn.disabled = true;
+    btn.classList.add('is-loading');
+    document.getElementById('results-card').style.display = 'none';
+
+    try {
+      const res = await fetch('/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          symptoms,
+          age:        document.getElementById('age').value,
+          sex:        document.querySelector('input[name="sex"]:checked')?.value || '',
+          conditions: condVal.value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Unexpected error');
+      renderResults(data.result);
+    } catch (err) {
+      errBox.textContent = `Error: ${err.message}`;
+      errBox.style.display = 'block';
+    } finally {
+      btn.disabled = false;
+      btn.classList.remove('is-loading');
+    }
+  }
+
+  btn.addEventListener('click', analyze);
+  document.getElementById('symptoms').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) analyze();
+  });
+</script>
+</body>
+</html>
