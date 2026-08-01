@@ -5,10 +5,8 @@ from flask import Flask, render_template, request, jsonify
 
 app = Flask(__name__)
 
-# Ollama runs locally on this port by default
 OLLAMA_URL = "http://localhost:11434/api/generate"
 
-# Use llama3.2 by default — small, fast, fits on most machines.
 # If you pulled a different model, change this to match e.g. "mistral"
 MODEL = "llama3.2"
 
@@ -70,18 +68,15 @@ def extract_json(text):
     """Extract JSON from model output even if it adds extra text."""
     text = text.strip()
 
-    # Strip markdown fences if present
     text = re.sub(r"^```(?:json)?\s*", "", text)
     text = re.sub(r"\s*```$", "", text)
     text = text.strip()
 
-    # Try direct parse first
     try:
         return json.loads(text)
     except json.JSONDecodeError:
         pass
 
-    # Find the first { ... } block
     match = re.search(r"\{.*\}", text, re.DOTALL)
     if match:
         try:
@@ -131,11 +126,11 @@ def analyze():
                 "prompt": prompt,
                 "stream": False,
                 "options": {
-                    "temperature": 0.2,   # low temp = more consistent structured output
+                    "temperature": 0.2,  
                     "num_predict": 1024,
                 },
             },
-            timeout=120,  # local models can be slow on first run
+            timeout=120, 
         )
 
         if response.status_code != 200:
