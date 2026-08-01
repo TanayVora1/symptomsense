@@ -55,10 +55,10 @@ Everything runs on your own machine. No data gets sent anywhere, no accounts nee
 ```
 symptomsense/
 ├── templates/
-│   └── index.html    # everything UI-related
-├── app.py            # Flask routes + Ollama calls
+│   └── index.html    
+├── app.py            
 ├── requirements.txt
-├── start.bat         # one-click launcher for Windows
+├── start.bat        #Click and launch
 └── README.md
 ```
 
