@@ -1,4 +1,4 @@
-# SymptomSense 🩺
+# SymptomSense 
 
 A web app that takes your symptoms and tells you what might be going on — possible conditions, how urgent it is, and what to actually do about it. Built this as a portfolio project to get hands-on with Flask and local AI models.
 
